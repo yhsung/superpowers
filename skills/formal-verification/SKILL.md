@@ -54,7 +54,7 @@ Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and r
 - Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
 
 **Counterexample Pinning Iron Law:** For every shrunk counterexample, do **both**:
-1. Add a **permanent static literal unit test** (no random seeds; hand-verified expectations per `writing-good-tests.md`).
+1. Add a **permanent static literal unit test** (no random seeds; hand-verified expectations per `superpowers:test-driven-development`'s `writing-good-tests.md`).
 2. **Keep the property test** in the suite permanently for ongoing boundary exploration.
 
 **No exceptions:** Fixing code without pinning the literal case exposes regressions to seed drift.

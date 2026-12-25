@@ -138,7 +138,7 @@ quint verify docs/superpowers/models/note_sync.qnt --invariant=noSilentOverwrite
 quint run docs/superpowers/models/note_sync.qnt --invariant=noSilentOverwrite
 ```
 
-Expected counterexample trace (5 steps):
+Expected counterexample trace (5 states / 4 transitions):
 1. `init` → `exists=false, localRev=0, remoteRev=0, localDirty=false, lostLocalEdit=false`
 2. `create` → `exists=true, localRev=1, remoteRev=0, localDirty=true`
 3. `remoteEdit` → `remoteRev=1, localDirty=true`
@@ -205,8 +205,10 @@ class PullCmd implements fc.Command<SyncModel, SyncClient> {
       expect(real.hasConflict()).toBe(true);
       m.hasConflict = true;
     } else {
+      m.exists = true;
       m.localRev = m.remoteRev;
       m.localDirty = false;
+      m.hasConflict = false;
     }
   }
   toString = () => "Pull";
@@ -232,10 +234,21 @@ class NoteSyncMachine(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.client = create_sync_client()
+        self.exists = False
         self.local_dirty = False
+        self.has_conflict = False
         self.local_rev = 0
         self.remote_rev = 0
 
+    @precondition(lambda self: not self.exists)
+    @rule()
+    def create(self) -> None:
+        self.client.create()
+        self.exists = True
+        self.local_rev += 1
+        self.local_dirty = True
+
+    @precondition(lambda self: self.exists)
     @rule()
     def local_edit(self) -> None:
         self.client.local_edit()
@@ -247,7 +260,7 @@ class NoteSyncMachine(RuleBasedStateMachine):
         self.client.simulate_remote_edit()
         self.remote_rev += 1
 
-    # Plus create(), delete(), and push() rules matching the spec.
+    # Plus delete() and push() rules matching the spec.
 
     @precondition(lambda self: self.remote_rev > self.local_rev)
     @rule()
@@ -257,8 +270,12 @@ class NoteSyncMachine(RuleBasedStateMachine):
         if was_dirty:
             assert self.client.is_dirty, "F1 violated: Pull overwrote dirty local edits"
             assert self.client.has_conflict
+            self.has_conflict = True
         else:
+            self.exists = True
             self.local_rev = self.remote_rev
+            self.local_dirty = False
+            self.has_conflict = False
 
     @invariant()
     def no_silent_overwrite(self) -> None:
