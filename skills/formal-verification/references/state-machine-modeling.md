@@ -1,0 +1,287 @@
+# State-Machine Modeling & Stateful PBT Fallback (L2)
+
+On-demand reference for `superpowers:formal-verification` (Steps 1, 4, and 5). Load this file only for L2 modules (multi-step state machines, concurrency/async interleaving, multi-device sync, distributed locks, financial ledgers).
+
+## 1. Spec Template (`State Machine` Section)
+
+Add this block to the design specification before modeling or coding:
+
+```markdown
+## State Machine: <Module Name>
+
+- **Linked Model:** `docs/superpowers/models/<module>.qnt` (or `<module>.tla`; in fallback mode, link the Stateful PBT file path)
+- **Verification Mode:** `quint verify` / `tlc` / `everystate` OR `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`
+
+### State Variables
+- `exists`: boolean — whether the note exists locally
+- `localRev`: int — monotonic local revision counter
+- `remoteRev`: int — monotonic remote revision counter
+- `localDirty`: boolean — true when local changes have not been pushed
+- `hasConflict`: boolean — true when remote diverged while `localDirty` is true
+- `lostLocalEdit`: boolean — ghost/history flag set if an action silently discards unsynced local edits
+
+### Actions
+- `Create`: creates a new note when `not(exists)`; marks `localDirty = true`
+- `LocalEdit`: mutates an existing note; increments `localRev`; marks `localDirty = true`
+- `RemoteEdit`: models another device advancing `remoteRev`
+- `Delete`: deletes an existing note locally; increments `localRev`; marks `localDirty = true`
+- `Push`: uploads local state when `localDirty`, `not(hasConflict)`, and `localRev >= remoteRev`
+- `Pull`: fetches remote state when `remoteRev > localRev`
+
+### Forbidden States (Safety Invariants)
+- **F1 (`noSilentOverwrite`):** Neither `Push` nor `Pull` may silently discard unsynced local edits (`not(lostLocalEdit)`).
+```
+
+---
+
+## 2. Minimal Quint Example & Counterexample-to-Spec Loop
+
+Store under `docs/superpowers/models/note_sync.qnt` (or your repository's existing models convention).
+
+### Initial Model (Surfaces a Spec Bug Before Coding)
+
+```quint
+// docs/superpowers/models/note_sync.qnt
+// Linked spec: docs/superpowers/specs/YYYY-MM-DD-note-sync-design.md
+module note_sync {
+  var exists: bool
+  var localRev: int
+  var remoteRev: int
+  var localDirty: bool
+  var hasConflict: bool
+  var lostLocalEdit: bool
+
+  action init = all {
+    exists' = false,
+    localRev' = 0,
+    remoteRev' = 0,
+    localDirty' = false,
+    hasConflict' = false,
+    lostLocalEdit' = false,
+  }
+
+  action create = all {
+    not(exists),
+    exists' = true,
+    localRev' = localRev + 1,
+    remoteRev' = remoteRev,
+    localDirty' = true,
+    hasConflict' = hasConflict,
+    lostLocalEdit' = lostLocalEdit,
+  }
+
+  action localEdit = all {
+    exists,
+    exists' = exists,
+    localRev' = localRev + 1,
+    remoteRev' = remoteRev,
+    localDirty' = true,
+    hasConflict' = hasConflict,
+    lostLocalEdit' = lostLocalEdit,
+  }
+
+  action remoteEdit = all {
+    exists' = exists,
+    localRev' = localRev,
+    remoteRev' = remoteRev + 1,
+    localDirty' = localDirty,
+    hasConflict' = hasConflict,
+    lostLocalEdit' = lostLocalEdit,
+  }
+
+  action delete = all {
+    exists,
+    exists' = false,
+    localRev' = localRev + 1,
+    remoteRev' = remoteRev,
+    localDirty' = true,
+    hasConflict' = hasConflict,
+    lostLocalEdit' = lostLocalEdit,
+  }
+
+  action push = all {
+    localDirty,
+    not(hasConflict),
+    localRev >= remoteRev,
+    exists' = exists,
+    localRev' = localRev,
+    remoteRev' = localRev,
+    localDirty' = false,
+    hasConflict' = false,
+    lostLocalEdit' = lostLocalEdit,
+  }
+
+  // BUGGY Pull: resets localDirty unconditionally when remoteRev > localRev
+  action pull = all {
+    remoteRev > localRev,
+    exists' = true,
+    localRev' = remoteRev,
+    remoteRev' = remoteRev,
+    localDirty' = false,
+    hasConflict' = false,
+    lostLocalEdit' = localDirty or lostLocalEdit,
+  }
+
+  action step = any { create, localEdit, remoteEdit, delete, push, pull }
+
+  val noSilentOverwrite = not(lostLocalEdit)
+}
+```
+
+### Run & Interpret the Counterexample Trace
+
+```bash
+# Exhaustive bounded model check (Apalache backend)
+quint verify docs/superpowers/models/note_sync.qnt --invariant=noSilentOverwrite --max-steps=10
+
+# Or randomized trace simulation when exploring quickly
+quint run docs/superpowers/models/note_sync.qnt --invariant=noSilentOverwrite
+```
+
+Expected counterexample trace (5 steps):
+1. `init` → `exists=false, localRev=0, remoteRev=0, localDirty=false, lostLocalEdit=false`
+2. `create` → `exists=true, localRev=1, remoteRev=0, localDirty=true`
+3. `remoteEdit` → `remoteRev=1, localDirty=true`
+4. `remoteEdit` → `remoteRev=2, localDirty=true`
+5. `pull` → `remoteRev > localRev` (`2 > 1`) resets `localDirty=false` and sets `lostLocalEdit=true` (**`noSilentOverwrite` violated**)
+
+### Counterexample-to-Spec Repair Loop (Before Product Code)
+
+1. **Fix the Spec first:** Update `Pull` to state: *"If `localDirty` is true when `remoteRev > localRev`, preserve local state, keep `localDirty = true`, and set `hasConflict = true` until explicitly resolved; `Push` is blocked while `hasConflict` is true."* (Add a `ResolveConflict` action when implementing full conflict resolution.)
+2. **Update the model:**
+   ```quint
+   action pull = all {
+     remoteRev > localRev,
+     if (localDirty) {
+       all {
+         exists' = exists,
+         localRev' = localRev,
+         remoteRev' = remoteRev,
+         localDirty' = true,
+         hasConflict' = true,
+         lostLocalEdit' = lostLocalEdit,
+       }
+     } else {
+       all {
+         exists' = true,
+         localRev' = remoteRev,
+         remoteRev' = remoteRev,
+         localDirty' = false,
+         hasConflict' = false,
+         lostLocalEdit' = lostLocalEdit,
+       }
+     },
+   }
+   ```
+3. **Re-run the checker** until `noSilentOverwrite` passes with zero violations, **then** write L0 types and implementation code.
+4. **Pin the failing trace** (`create → remoteEdit → remoteEdit → pull`) as a permanent literal unit test in your product test suite.
+
+---
+
+## 3. Stateful PBT Fallback Pattern (When `quint`, `tlc`, and `everystate` Are Absent)
+
+After running `command -v quint tlc everystate` and confirming none is installed, emit verbatim in both plan and final report:
+
+```text
+L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)
+```
+
+Use your language's standard shrinking Stateful PBT library — never a homegrown trace fuzzer or ad-hoc BFS script.
+
+### TypeScript / JS (`fast-check`: `fc.commands` + `fc.modelRun`)
+
+```ts
+import fc from "fast-check";
+
+// Plus CreateCmd, LocalEditCmd, RemoteEditCmd, DeleteCmd, PushCmd matching the spec.
+class PullCmd implements fc.Command<SyncModel, SyncClient> {
+  check = (m: Readonly<SyncModel>) => m.remoteRev > m.localRev;
+  run(m: SyncModel, real: SyncClient): void {
+    const wasDirty = m.localDirty;
+    real.pull();
+    if (wasDirty) {
+      // Safety invariant F1: Pull must preserve dirty edits and raise conflict
+      expect(real.isDirty()).toBe(true);
+      expect(real.hasConflict()).toBe(true);
+      m.hasConflict = true;
+    } else {
+      m.localRev = m.remoteRev;
+      m.localDirty = false;
+    }
+  }
+  toString = () => "Pull";
+}
+
+// Execute inside the test runner with an explicit run budget
+fc.assert(
+  fc.property(fc.commands(allSyncCommands, { maxCommands: 50 }), (cmds) => {
+    const setup = () => ({ model: initialSyncModel(), real: createSyncClient() });
+    fc.modelRun(setup, cmds);
+  }),
+  { numRuns: 1000 },
+);
+```
+
+### Python (`Hypothesis`: `RuleBasedStateMachine`)
+
+```python
+from hypothesis import settings
+from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule, run_state_machine_as_test
+
+class NoteSyncMachine(RuleBasedStateMachine):
+    def __init__(self) -> None:
+        super().__init__()
+        self.client = create_sync_client()
+        self.local_dirty = False
+        self.local_rev = 0
+        self.remote_rev = 0
+
+    @rule()
+    def local_edit(self) -> None:
+        self.client.local_edit()
+        self.local_rev += 1
+        self.local_dirty = True
+
+    @rule()
+    def remote_edit(self) -> None:
+        self.client.simulate_remote_edit()
+        self.remote_rev += 1
+
+    # Plus create(), delete(), and push() rules matching the spec.
+
+    @precondition(lambda self: self.remote_rev > self.local_rev)
+    @rule()
+    def pull(self) -> None:
+        was_dirty = self.local_dirty
+        self.client.pull()
+        if was_dirty:
+            assert self.client.is_dirty, "F1 violated: Pull overwrote dirty local edits"
+            assert self.client.has_conflict
+        else:
+            self.local_rev = self.remote_rev
+
+    @invariant()
+    def no_silent_overwrite(self) -> None:
+        if self.local_dirty:
+            assert self.client.is_dirty
+
+def test_note_sync_state_machine() -> None:
+    run_state_machine_as_test(
+        NoteSyncMachine,
+        settings=settings(max_examples=1000, stateful_step_count=50),
+    )
+```
+
+For Rust (`proptest-state-machine`), Go (`rapid.StateMachine`), and C/C++ (`RapidCheck` `rc::state::check`), see [toolchain-matrix.md](toolchain-matrix.md).
+
+---
+
+## 4. Anti-Drift Checklist
+
+Before marking any L2 task or PR complete:
+
+- [ ] Model file (or Stateful PBT file in fallback mode) lives in version control (default: `docs/superpowers/models/<module>.{qnt,tla}`).
+- [ ] Design spec and model file contain bidirectional links to each other.
+- [ ] Any edit to L2 state-transition guards, actions, or concurrency rules updated **both** the spec and the model / Stateful PBT state model.
+- [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
+- [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.

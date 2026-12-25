@@ -1,0 +1,113 @@
+---
+name: formal-verification
+description: Use when designing or testing parsers, codecs, complex algorithms, rule engines, data migrations, concurrent workflows, or multi-step state machines where example unit tests miss combinatorial or race-condition edge cases.
+---
+
+# Formal Verification
+
+## Overview
+
+Upgrade natural-language specification rules into machine-checkable invariants, strict types, property-based tests (PBT), and executable state-machine models within **Spec-Driven Development**. Example unit tests confirm remembered paths; tiered formal verification systematically tries to falsify the design and implementation across boundary spaces and interleaved execution paths.
+
+**Violating the letter of these rules is violating the spirit of these rules.**
+
+## Risk-Signal Triage (When to Use)
+
+Classify each module using observable structural predicates before designing tests or writing code:
+
+| Observable Signal | Tier | Action |
+| --- | --- | --- |
+| Pure UI layout/styling, simple CRUD forms/endpoints, config files, thin glue, trivial stateless adapters | **Standard TDD (no L1/L2)** | Use baseline `superpowers:test-driven-development` + integration/E2E tests. Stop; do not add PBT or models. |
+| Typed module with domain value constraints, structured inputs, or finite state sets | **L0: Types as Spec** | Make illegal states unrepresentable via strict types before logic. Stacks with L1 and L2. |
+| Parsers, codecs, serializers (round-trip), core algorithms (sort/merge/schedule/diff), data migrations/normalizers, rule/permission/pricing engines, or rules needing ~20+ examples | **L1: Property-Based Testing (PBT)** | Translate invariants into property tests with adversarial generators (standard shrinking PBT library); pin every shrunk counterexample as a static literal unit test. |
+| Multi-step state machines, concurrency/async interleaving (races), multi-device/multi-node sync, distributed locks, financial ledgers where silent overwrite, corruption, or double-spend is unacceptable | **L2: Model Checking (+ Stateful PBT Fallback)** | Declare `State Machine` + `Forbidden States`, probe `quint tlc everystate`, and verify model **before** product code. If absent, degrade to Stateful PBT with verbatim disclosure. |
+| Zero-tolerance pure functional cores (cryptography, consensus, critical path rewriting) | **L3: Proof-Carrying Code (Boundary Note)** | Bend / Lean are manual opt-in only; never auto-trigger unless your human partner asks. |
+
+**When NOT to use:** Routine CRUD fields, UI styling, config plumbing, and thin adapters.
+
+## The 5-Step Workflow
+
+### Step 1: Spec Upgrade (`Invariants` & `State Machine`)
+
+- **L1 and L2 modules:** Add an explicit **Invariants** section stating properties that must hold across all valid inputs:
+  - Round-trip: `decode(encode(doc)) === doc`
+  - Idempotency: `f(f(x)) === f(x)`
+  - Conservation / monotonicity / bounds
+  - Oracle equivalence against a simple reference model
+  - No-crash / typed-error guarantees on malformed input
+- **L2 modules:** Add an explicit **State Machine** section listing:
+  - Discrete **Actions** (e.g., `Create`, `LocalEdit`, `Push`, `Pull`, `Delete`)
+  - Key **State Variables**
+  - **Forbidden States / Safety Invariants** (e.g., *"Neither Push nor Pull may silently overwrite unsynced local edits"*)
+
+### Step 2: L0 Types as Spec (Before Implementation)
+
+Load `references/toolchain-matrix.md` for target-language idioms. Emit strict types (branded types, discriminated unions, newtypes, exhaustive enums, `std::variant`) before L1/L2 tests or behavioral code so illegal states fail compilation/static checking. Run the type-checker cleanly before Step 3; skip redundant unit tests for states types already exclude.
+
+### Step 3: L1 Invariants → Property Tests & Counterexample Pinning (Inside TDD)
+
+Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and run commands.
+
+- Use the language's standard shrinking PBT library (`fast-check`, `Hypothesis`, `proptest`, `rapid`, `RapidCheck`), **never** a homegrown random/seeded generator.
+- Cover adversarial generators: empty inputs, min/max boundaries, special chars/delimiters, Unicode/Emoji, and deep nesting.
+- Default local run budget: **1,000–5,000 iterations** per property (explicitly configured; report actual run count; adjustable in CI).
+- Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
+
+**Counterexample Pinning Iron Law:** For every shrunk counterexample, do **both**:
+1. Add a **permanent static literal unit test** (no random seeds; hand-verified expectations per `writing-good-tests.md`).
+2. **Keep the property test** in the suite permanently for ongoing boundary exploration.
+
+**No exceptions:** Fixing code without pinning the literal case exposes regressions to seed drift.
+
+### Step 4: L2 Pre-Coding Model Checking
+
+Load `references/state-machine-modeling.md`.
+
+- **Probe first** — never assume CLIs are absent:
+  ```bash
+  command -v quint tlc everystate
+  ```
+  (C/C++: also probe `command -v cbmc`.) Record exact output, even if empty.
+- **If present:** Translate `State Machine` into a Quint, TLA+, or `everystate` model and check reachable states **before** product code. On any **Counterexample Trace**, fix the **Spec and model first**, re-run until clean, then implement.
+- **If absent (Toolchain-Absent Fallback Rule):**
+  1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
+  2. Degrade to standard shrinking **Stateful PBT** (`fc.commands`/`fc.modelRun`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, or `RapidCheck` commands) checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning).
+  3. Emit this **exact verbatim disclosure** in both plan and final verification report (do not paraphrase):
+     `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`
+
+### Step 5: Anti-Drift SSOT
+
+- Store L2 models at `docs/superpowers/models/<module>.{qnt,tla}` (or repo convention), bidirectionally linked to the spec. In fallback mode, bidirectionally link the spec's `State Machine` section to the Stateful PBT file and list it in the plan's `Verification Strategy` table.
+- **Synchronized Updates:** Any edit to L2 state transitions or concurrency rules in code MUST update the linked spec and model (or Stateful PBT state model) and re-run verification before completion.
+
+## References (Load On Demand)
+
+- [references/toolchain-matrix.md](references/toolchain-matrix.md) — Steps 2, 3, and 4 (fallback): 5-language L0/L1/L2 matrix, sample-count config, run commands, CLI probes.
+- [references/state-machine-modeling.md](references/state-machine-modeling.md) — Step 4: `State Machine` template, Quint sync model + trace-to-spec loop, Stateful PBT fallback examples, anti-drift checklist.
+
+## Rationalization & Red Flags
+
+| Excuse (Including Verbatim RED Failures) | Reality |
+| --- | --- |
+| *"I wrote plenty of unit tests, so PBT isn't needed"* | Example tests verify remembered paths; L1 is a Spec-Driven Development gate targeting combinatorial boundaries humans miss under deadline pressure. |
+| *"Existing types are fine; I'll jump straight to behavioral/property tests"* | Skipping L0 misses illegal-state elimination at compile time. Emit and check strict types before L1/L2 tests or logic. |
+| *"I'll run 'hundreds/thousands' of samples"* | Vague budgets drift downward. Configure an explicit **1,000–5,000** iteration count and report the exact run output. |
+| *"I'll write a quick seeded deterministic structural generator instead of a PBT library"* | Hand-rolled generators lack automatic shrinking and bias toward happy paths. Use the standard PBT library in `references/toolchain-matrix.md`. |
+| *"PBT found the bug and I fixed it, so no static unit test is needed"* | Random seeds skip edge cases later. Pin every shrunk counterexample as a permanent literal unit test AND keep the PBT. |
+| *"No external verification CLIs installed"* / *"none pre-installed; 45-60 min setup eats into an afternoon deadline"* | Never assume tools are missing. Run `command -v quint tlc everystate` and show its output before invoking fallback. |
+| *"driving production code directly (no separate toy model that drifts from code)"* / custom ~80–120 line BFS script | An SSOT model checked pre-coding catches spec flaws before implementation exists; custom BFS scripts hide checker bugs. Link spec ↔ model to prevent drift. |
+| Custom *"seeded randomized stateful trace fuzzer"* | Use standard shrinking Stateful PBT (`fc.commands`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, `RapidCheck`). |
+| *"IMPLEMENTED & TESTED WITH BOUNDED INTERLEAVING CHECKS — NOT FORMALLY PROVEN"* | Custom prose hides the gap. Emit verbatim: `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`. |
+| *"It's a small transition tweak, no need to touch the model"* | Unsynced models silently rot (drift). Every transition edit requires spec + model update and fresh verification. |
+| *"I'll add strict types and properties after the implementation works"* | Post-hoc types and properties miss design flaws and violate L0 types-first and TDD RED-GREEN. |
+
+## Red Flags — STOP
+
+- Starting L1/L2 behavioral code before L0 strict types compile/check cleanly.
+- Stopping at example tests for a parser, codec, rule engine, algorithm, or migration because of a release deadline.
+- Writing a custom random/seeded generator or ad-hoc BFS checker instead of a standard shrinking PBT / Stateful PBT library.
+- Claiming verification CLIs are absent without pasting `command -v quint tlc everystate` output.
+- Paraphrasing the L2 fallback disclosure instead of using the exact verbatim string.
+- Fixing a shrunk counterexample without committing both a static literal unit test and the ongoing property test.
+- Editing L2 transition logic without updating the bidirectionally linked spec and model (or Stateful PBT state model).
+- Rewriting simple UI/CRUD/config tasks into PBT or Quint/TLA+ (over-verification).

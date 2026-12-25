@@ -1,0 +1,57 @@
+# Polyglot Formal Verification Toolchain Matrix
+
+On-demand reference for `superpowers:formal-verification` (Steps 2, 3, and 4 fallback). Load this file only for the target language(s) in scope.
+
+## L2 Model-Checker CLI Probe
+
+Always run and record output before choosing between a model checker and Stateful PBT fallback:
+
+```bash
+command -v quint tlc everystate
+```
+
+For **C / C++**, also probe CBMC:
+
+```bash
+command -v cbmc
+```
+
+If none is present, follow the Toolchain-Absent Fallback Rule in `SKILL.md` Step 4 and emit verbatim in both plan and final report:
+
+```text
+L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)
+```
+
+---
+
+## 5-Language Matrix
+
+Default local PBT / Stateful PBT run budget: **1,000–5,000 iterations** per property (explicitly configured; adjustable in CI or slow environments).
+
+| Language | L0: Types as Spec & Check | L1: PBT Library, Budget & Command | L2: Model Checker | L2 Fallback: Stateful PBT Library & Command |
+| --- | --- | --- | --- | --- |
+| **TypeScript / JS** | Branded types (`type Id = string & { readonly __brand: "Id" }`), discriminated unions, `satisfies`, strict `tsconfig` (`"strict": true`, `"noUncheckedIndexedAccess": true`). Check: `npx tsc --noEmit` | `fast-check`: `fc.assert(fc.property(...), { numRuns: 1000 })`. Run via project runner (`npx vitest run`, `npx jest`, or `node --test`). | `quint verify <model>.qnt --invariant=<inv> --max-steps=10` (Apalache BFS/SMT), `quint run <model>.qnt --invariant=<inv>` (sim), or `tlc` (TLA+) | `fast-check`: `fc.commands(cmds, { maxCommands: 50 })` + `fc.modelRun(...)` inside `fc.assert(..., { numRuns: 1000 })`. Run via project test runner. |
+| **Python** | `NewType`, `Literal`, `@dataclass(frozen=True)`, exhaustive `match` + `typing.assert_never`. Check: `pyright` or `mypy --strict` | `Hypothesis`: `@settings(max_examples=1000)` + `@given(...)`. Run: `pytest --hypothesis-show-statistics` (or project runner, e.g. `uv run pytest --hypothesis-show-statistics`). | `quint` / `tlc` | `Hypothesis`: `RuleBasedStateMachine` with `run_state_machine_as_test(Machine, settings=settings(max_examples=1000, stateful_step_count=50))`. Run via `pytest`. |
+| **Rust** | Newtype struct (`struct Id(String)`), exhaustive `enum`, Typestate pattern. Check: `cargo check --all-targets` | `proptest`: `ProptestConfig::with_cases(1000)` or `PROPTEST_CASES=1000 cargo test`. (`quickcheck`: `QUICKCHECK_TESTS=1000 cargo test`.) | `everystate`, `quint`, or `tlc` | `proptest-state-machine`: `prop_state_machine!` with `ProptestConfig::with_cases(1000)` (or `PROPTEST_CASES=1000 cargo test`). |
+| **Go** | Named types (`type ID string`), sealed interfaces (unexported marker method), unexported constructors. Check: `go vet ./...` | `pgregory.net/rapid`: `rapid.Check(t, ...)` via `go test -v -rapid.checks=1000 ./...`. Or `testing/fuzz`: `go test -fuzz=FuzzName -fuzztime=1000x`. | `quint` or `tlc` | `rapid.StateMachine`: `rapid.Check(t, rapid.Run[*Model]())` via `go test -v -rapid.checks=1000 ./...`. |
+| **C / C++** | Strong typedef / wrapper struct, `std::variant`, `static_assert`, `-Werror -Wswitch-enum`. Check: compiler/CMake syntax build (e.g. `clang++ -std=c++20 -Werror -Wswitch-enum -fsyntax-only ...`). | `RapidCheck`: `rc::check(...)` with `RC_PARAMS="max_success=1000" ./test_bin`. Or `libFuzzer`: `./fuzz_bin -runs=1000`. | `quint`, `tlc`, or `cbmc` (bounded C/C++ model checking) | `RapidCheck` stateful commands: `rc::state::check(...)` with `RC_PARAMS="max_success=1000" ./test_bin` (or `ctest`). |
+
+---
+
+## L1 Adversarial Generator Checklist
+
+When writing generators for Step 3, explicitly cover every category relevant to the domain:
+
+- **Empty / degenerate:** empty string, empty array/map, zero, single-element input
+- **Boundary values:** integer min/max, `0`/`-0`, `NaN`/`Infinity` (where floats allowed), max length / max + 1
+- **Special characters / delimiters:** quotes, backslashes, newlines (`\n`, `\r\n`), null bytes, YAML/JSON/CSV delimiters (`---`, `:`, `,`, `#`)
+- **Unicode / multi-byte:** non-ASCII scripts, combining marks, surrogate pairs, Emoji, RTL marks
+- **Structural depth & ordering:** deeply nested objects/arrays, duplicate keys, reversed or shuffled collections, leading/trailing whitespace
+
+## Counterexample Pinning Reminder
+
+Every shrunk counterexample produced by any library above MUST be:
+1. Saved as a permanent, seed-independent literal unit test with hand-verified expected behavior (check your project's test guidelines).
+2. Accompanied by keeping the original property test active in the suite so future changes stay under randomized exploration.
+
+Note: `quint run` performs randomized trace simulation, whereas `quint verify` runs bounded symbolic model checking via Apalache. State which mode you ran when reporting L2 pass evidence.
