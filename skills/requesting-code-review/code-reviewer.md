@@ -85,6 +85,7 @@ Subagent (general-purpose):
     - Edge cases covered?
     - Integration tests where they matter?
     - All tests passing?
+    - For L1/L2 targets, confirm invariant property tests (plus pinned counterexamples) and verify L2 state-machine changes match the linked spec/model without drift.
 
     **Production readiness:**
     - Migration strategy if schema changed?

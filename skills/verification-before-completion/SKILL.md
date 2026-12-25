@@ -46,6 +46,9 @@ Skip any step = lying, not verifying
 | Regression test works | Red-green cycle verified | Test passes once |
 | Agent completed | VCS diff shows changes | Agent reports "success" |
 | Requirements met | Line-by-line checklist | Tests passing |
+| L1 invariants hold | Fresh PBT output (with iteration count) + pinned counterexample unit tests | Example unit tests alone; unpinned seed-only fixes |
+| L2 state machine verified | Fresh model-checker pass output OR Stateful PBT output explicitly stating `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)` | Silent skip when CLI absent; unit tests alone |
+| No model/code drift | Linked spec/model updated and re-verified after L2 transition edits | Updating state-machine code without checking model/spec |
 
 ## Red Flags - STOP
 

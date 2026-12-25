@@ -123,6 +123,8 @@ Subagent (general-purpose):
     **Tests:**
     - Do the new and changed tests verify real behavior, not mocks?
     - Are the task's edge cases covered?
+    - When the task targets L1/L2 verification, confirm plan-required property/model checks and pinned counterexample unit tests exist.
+    - When L2 state-machine transitions change, confirm the linked spec/model is updated without drift (or Stateful PBT fallback explicitly discloses no exhaustive BFS).
 
     **Structure:**
     - Does each file have one clear responsibility with a well-defined interface?
