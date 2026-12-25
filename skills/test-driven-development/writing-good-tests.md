@@ -62,6 +62,11 @@ getters, constants, and trivial forwarding earn tests only when they
 validate, normalize, default, derive, enforce, or cause side effects —
 otherwise assert the first consumer-visible result that depends on them.
 
+**Independent laws in property tests.** Property-based tests assert
+independent algebraic laws or invariants — never mirror assertions
+reusing production helpers. Pin every shrunk counterexample as a
+permanent, hand-checked literal unit test while keeping the property test.
+
 ### Gate Function
 
 ```
@@ -174,6 +179,7 @@ test as tautological.
 |-------------|-----|
 | Write any test | Name the break it catches — a bug, not a decision |
 | Build an expected value | Derive it by hand; never with the code under test |
+| Write a property-based test | Assert independent algebraic laws; pin shrunk counterexamples as literal unit tests |
 | Test a script or document | Run it / pressure-test its consumer; never grep its text |
 | Reach for a dependency test | Test your boundary contract, not their documented mechanics |
 | Want to assert on a mocked element | Test the real component, or unmock it |

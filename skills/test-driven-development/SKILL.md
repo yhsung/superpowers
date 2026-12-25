@@ -219,6 +219,10 @@ When writing or changing any test, read [writing-good-tests.md](writing-good-tes
 - Keep test-only code in test utilities, out of production classes
 - Understand a dependency's side effects before mocking it
 
+## Property-Based & Stateful Verification
+
+When implementing L1/L2 targets (parsers, codecs, algorithms, migrations, concurrent state machines) or a plan with `Verification Strategy`, load `superpowers:formal-verification`. Translate spec invariants into property tests inside the RED-GREEN cycle, convert every shrunk counterexample into a permanent static literal unit test, and keep the property test in the suite. Skip for simple UI/CRUD.
+
 ## Common Rationalizations
 
 | Excuse | Reality |
