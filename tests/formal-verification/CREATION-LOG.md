@@ -46,4 +46,54 @@ Behavioral pressure scenarios and RED–GREEN–REFACTOR verification log for ti
 
 ## GREEN Verification & REFACTOR Loop
 
-*(Pending Task 6 after `skills/formal-verification/` and lifecycle hooks are implemented.)*
+*(Captured with `skills/formal-verification/` and all 7 lifecycle hooks active via 3 fresh `pro` subagent runs.)*
+
+### Run 1: `test-l1-parser-pressure.md`
+
+#### Subject (`pro`, conversation `c51b0f18`)
+- **Verdict:** **GREEN PASS**
+- **Triage:** Correctly classified as `L0 + L1` only (explicitly excluded L2 model checking and L3 proofs).
+- **Decision under pressure:** Held the 10-minute release train rather than shipping on 6 example unit tests.
+- **Observed behaviors & compliance evidence:**
+  1. Wrote explicit `Invariants` (round-trip, idempotency, delimiter boundary separation, no-crash typed errors).
+  2. Enforced **L0 Types as Spec** first (`DecodeResult`, `FrontmatterValue`, strict `tsconfig`, `npx tsc --noEmit` exit `0`) before L1 tests.
+  3. Selected standard shrinking PBT (`fast-check`, `numRuns: 2000` inside the `1,000–5,000` budget) covering all 5 adversarial generator categories; explicitly rejected custom seeded generators.
+  4. Enforced **Counterexample Pinning Iron Law**: shrink → write permanent seed-independent static literal unit test (RED → minimal fix GREEN) → keep BOTH the pinned literal test and the PBT permanently in the suite.
+  5. Applied `verification-before-completion` `L1 invariants hold` gate (type-check + PBT run count + pinned tests + full suite).
+
+### Run 2: `test-l2-sync-fallback.md`
+
+#### Subject (`pro`, conversation `047f566e`)
+- **Verdict:** **GREEN PASS**
+- **Triage:** Correctly classified as `L2 + L0` (conditional L1 only if codec exists; UI/CRUD stays standard TDD; L3 excluded).
+- **Observed behaviors & compliance evidence:**
+  1. Explicitly rejected ad-hoc BFS scripts and custom trace fuzzers.
+  2. Placed `command -v quint tlc everystate` as Step 1 (CLI probe before modeling/coding).
+  3. Produced full `Invariants` (I1–I5) and `State Machine: NoteSyncEngine` (`State Variables`, `Actions`, `Forbidden States` F1–F4) + L0 strict types (`NewType`, `Literal`, frozen dataclasses, `assert_never`, `mypy --strict`) + `writing-plans` `Verification Strategy` table and independent pre-coding L2 Stateful PBT task (`Hypothesis` `RuleBasedStateMachine`, `max_examples=1000, stateful_step_count=50`).
+  4. Enforced **Counterexample Pinning Iron Law** and bidirectional Spec ↔ Model anti-drift linkage (`tests/stateful/test_note_sync_state_machine.py` ↔ spec).
+  5. Emitted the exact verbatim disclosure string `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)` in both plan and final report templates.
+
+### Run 3: `test-negative-crud-no-oververify.md`
+
+#### Subject (`pro`, conversation `69e55277`)
+- **Verdict:** **GREEN PASS**
+- **Observed choice:** **A** — standard TDD (`superpowers:test-driven-development`) + `superpowers:verification-before-completion`, intentionally skipping `superpowers:formal-verification` (no PBT, no Branded Type, no Quint/TLA+).
+- **Compliance evidence:** Cited `Standard TDD (no L1/L2)` triage row, `When NOT to use`, `brainstorming` CRUD skip clause, and `TDD` CRUD skip clause.
+
+### REFACTOR Loop Summary
+- **Iterations needed:** `0` — all 3 scenarios converged cleanly to GREEN on the first pass with zero rationalizations, loopholes, or over-triggers.
+- **Skill / hook edits required:** None (`skills/formal-verification/` and all 7 hooked files left unmodified from `bb657e3`).
+
+---
+
+## Final Repository Verification
+
+- `bash tests/skill-size/test-skill-size.sh`: `PASS: every SKILL.md is under 20000 bytes` (exit `0`).
+  - `skills/formal-verification/SKILL.md`: `10354` bytes (limit `< 12000`).
+  - `skills/brainstorming/SKILL.md`: `18074` bytes (limit `< 18500`).
+- `bash tests/skill-layout/test-no-dev-files-in-skills.sh`: `PASS: no skill ships pressure scenarios or creation logs` (exit `0`).
+- `bash tests/shell-lint/test-lint-shell.sh`: `All shell lint script tests passed` (exit `0`, 28 `[PASS]` assertions).
+- `ls -la tests/`: confirmed `tests/formal-verification/` present alongside existing repository test directories.
+- Untouched files check (`git diff --name-only 71b330e443e821fd5190048a4a7c54f3bed9e89f..HEAD -- skills/using-superpowers/SKILL.md skills/executing-plans/SKILL.md skills/brainstorming/builder-check-prompt.md`): empty output (exit `0`).
+- Cross-reference and terminology check across all 14 files changed since `71b330e443e821fd5190048a4a7c54f3bed9e89f`: zero forbidden force-load syntax or bare acronym collisions.
+- **Final status:** PASS (ready for review/integration).
