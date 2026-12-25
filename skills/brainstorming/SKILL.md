@@ -272,6 +272,12 @@ from without going back to your human partner. Cover:
 - approaches (above)
 - the parts of the how they decided, as they decided them
 - what's left to the builder
+- formal specs (conditional): when the design involves complex data
+  contracts, parsers/codecs, combinatorial rules, or concurrent/stateful
+  transitions, invoke `superpowers:formal-verification` to include
+  `Invariants`, `State Machine` (L2 only, with `Forbidden States`), and an
+  initial `Verification Tier` section (skip for pure UI, CRUD, or config
+  changes)
 
 For a small change, the short design covers the same points in a line
 or two each and goes straight to your human partner, without the

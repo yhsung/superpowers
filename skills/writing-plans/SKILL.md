@@ -40,6 +40,12 @@ deliverable needs them; split only where a reviewer could meaningfully
 reject one task while approving its neighbor. Each task ends with an
 independently testable deliverable.
 
+When `## Verification Strategy` is present: schedule L0 strict type
+contracts before behavioral implementation tasks, and schedule L2 model
+checking (or disclosed Stateful PBT fallback per
+`superpowers:formal-verification`) as an independent task **before**
+implementing L2 state-machine code.
+
 ## Step Granularity
 
 **Each step is one action with a checkable result:**
@@ -73,6 +79,12 @@ argues from the spec, so the spec travels with it; executors read both]
 naming and copy rules, platform requirements — one line each, with exact
 values copied verbatim from the spec. Every task's requirements implicitly
 include this section.]
+
+## Verification Strategy (L1/L2 specs only; omit for UI/CRUD)
+
+[Optional — omit for pure UI, CRUD, or config work. When the spec defines
+`Invariants` or `State Machine`, invoke `superpowers:formal-verification`
+and list one row per L1/L2 module: `Module | Tier | Tool or Fallback | Model Path`.]
 
 ## Review Focus
 
