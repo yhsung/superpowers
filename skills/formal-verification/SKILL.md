@@ -20,7 +20,7 @@ Classify each module using observable structural predicates before designing tes
 | Pure UI layout/styling, simple CRUD forms/endpoints, config files, thin glue, trivial stateless adapters | **Standard TDD (no L1/L2)** | Use baseline `superpowers:test-driven-development` + integration/E2E tests. Stop; do not add PBT or models. |
 | Typed module with domain value constraints, structured inputs, or finite state sets | **L0: Types as Spec** | Make illegal states unrepresentable via strict types before logic. Stacks with L1 and L2. |
 | Parsers, codecs, serializers (round-trip), core algorithms (sort/merge/schedule/diff), data migrations/normalizers, rule/permission/pricing engines, or rules needing ~20+ examples | **L1: Property-Based Testing (PBT)** | Translate invariants into property tests with adversarial generators (standard shrinking PBT library); pin every shrunk counterexample as a static literal unit test. |
-| Multi-step state machines, concurrency/async interleaving (races), multi-device/multi-node sync, distributed locks, financial ledgers where silent overwrite, corruption, or double-spend is unacceptable | **L2: Model Checking (+ Stateful PBT Fallback)** | Declare `State Machine` + `Forbidden States`, probe `quint tlc everystate`, and verify model **before** product code. If absent, degrade to Stateful PBT with verbatim disclosure. |
+| Multi-step state machines, concurrency/async interleaving (races), multi-device/multi-node sync, distributed locks, financial ledgers where silent overwrite, corruption, or double-spend is unacceptable | **L2: Model Checking (+ Stateful PBT Fallback)** | Declare `State Machine` + `Forbidden States`, probe `quint`/`tlc`/`everystate`, and verify model **before** product code. If absent, degrade to Stateful PBT with verbatim disclosure. |
 | Zero-tolerance pure functional cores (cryptography, consensus, critical path rewriting) | **L3: Proof-Carrying Code (Boundary Note)** | Bend / Lean are manual opt-in only; never auto-trigger unless your human partner asks. |
 
 **When NOT to use:** Routine CRUD fields, UI styling, config plumbing, and thin adapters.
@@ -65,7 +65,7 @@ Load `references/state-machine-modeling.md`.
 
 - **Probe first** — never assume CLIs are absent:
   ```bash
-  command -v quint tlc everystate
+  for tool in quint tlc everystate; do command -v "$tool" || true; done
   ```
   (C/C++: also probe `command -v cbmc`.) Record exact output, even if empty.
 - **If present:** Translate `State Machine` into a Quint, TLA+, or `everystate` model and check reachable states **before** product code. On any **Counterexample Trace**, fix the **Spec and model first**, re-run until clean, then implement.
@@ -94,7 +94,7 @@ Load `references/state-machine-modeling.md`.
 | *"I'll run 'hundreds/thousands' of samples"* | Vague budgets drift downward. Configure an explicit **1,000–5,000** iteration count and report the exact run output. |
 | *"I'll write a quick seeded deterministic structural generator instead of a PBT library"* | Hand-rolled generators lack automatic shrinking and bias toward happy paths. Use the standard PBT library in `references/toolchain-matrix.md`. |
 | *"PBT found the bug and I fixed it, so no static unit test is needed"* | Random seeds skip edge cases later. Pin every shrunk counterexample as a permanent literal unit test AND keep the PBT. |
-| *"No external verification CLIs installed"* / *"none pre-installed; 45-60 min setup eats into an afternoon deadline"* | Never assume tools are missing. Run `command -v quint tlc everystate` and show its output before invoking fallback. |
+| *"No external verification CLIs installed"* / *"none pre-installed; 45-60 min setup eats into an afternoon deadline"* | Never assume tools are missing. Run `for tool in quint tlc everystate; do command -v "$tool" || true; done` and show its output before invoking fallback. |
 | *"driving production code directly (no separate toy model that drifts from code)"* / custom ~80–120 line BFS script | An SSOT model checked pre-coding catches spec flaws before implementation exists; custom BFS scripts hide checker bugs. Link spec ↔ model to prevent drift. |
 | Custom *"seeded randomized stateful trace fuzzer"* | Use standard shrinking Stateful PBT (`fc.commands`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, `RapidCheck`). |
 | *"IMPLEMENTED & TESTED WITH BOUNDED INTERLEAVING CHECKS — NOT FORMALLY PROVEN"* | Custom prose hides the gap. Emit verbatim: `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`. |
@@ -106,7 +106,7 @@ Load `references/state-machine-modeling.md`.
 - Starting L1/L2 behavioral code before L0 strict types compile/check cleanly.
 - Stopping at example tests for a parser, codec, rule engine, algorithm, or migration because of a release deadline.
 - Writing a custom random/seeded generator or ad-hoc BFS checker instead of a standard shrinking PBT / Stateful PBT library.
-- Claiming verification CLIs are absent without pasting `command -v quint tlc everystate` output.
+- Claiming verification CLIs are absent without pasting per-tool `command -v <tool>` probe output for `quint`, `tlc`, and `everystate`.
 - Paraphrasing the L2 fallback disclosure instead of using the exact verbatim string.
 - Fixing a shrunk counterexample without committing both a static literal unit test and the ongoing property test.
 - Editing L2 transition logic without updating the bidirectionally linked spec and model (or Stateful PBT state model).

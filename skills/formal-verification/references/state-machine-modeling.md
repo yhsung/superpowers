@@ -180,7 +180,7 @@ Expected counterexample trace (5 states / 4 transitions):
 
 ## 3. Stateful PBT Fallback Pattern (When `quint`, `tlc`, and `everystate` Are Absent)
 
-After running `command -v quint tlc everystate` and confirming none is installed, emit verbatim in both plan and final report:
+After running `for tool in quint tlc everystate; do command -v "$tool" || true; done` and confirming none is installed, emit verbatim in both plan and final report:
 
 ```text
 L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)

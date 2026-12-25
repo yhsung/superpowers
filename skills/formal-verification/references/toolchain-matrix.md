@@ -7,7 +7,7 @@ On-demand reference for `superpowers:formal-verification` (Steps 2, 3, and 4 fal
 Always run and record output before choosing between a model checker and Stateful PBT fallback:
 
 ```bash
-command -v quint tlc everystate
+for tool in quint tlc everystate; do command -v "$tool" || true; done
 ```
 
 For **C / C++**, also probe CBMC:
