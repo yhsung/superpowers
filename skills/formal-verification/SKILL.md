@@ -49,7 +49,7 @@ Load `references/toolchain-matrix.md` for target-language L0 idioms and negative
 Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and run commands.
 
 - Use the language's standard shrinking PBT library from `references/toolchain-matrix.md`, **never** a homegrown random/seeded generator.
-- Cover every relevant category in the `L1 Adversarial Generator Checklist` in `references/toolchain-matrix.md`, including **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML text, since native parsers silently keep only the last value).
+- Cover every relevant category in the `L1 Adversarial Generator Checklist` in `references/toolchain-matrix.md`, including **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML text, since native parsers silently keep only the last value) and symmetric corruption/checksum checks across every distinct wire/persistence format.
 - Default local run budget: **1,000–5,000 iterations** per property (explicitly configured; report actual run count; adjustable in CI).
 - Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
 
@@ -80,7 +80,7 @@ Load `references/state-machine-modeling.md`.
 
 - Store L2 models at `docs/superpowers/models/<module>.{qnt,tla}` (or repo convention), bidirectionally linked to the spec. In fallback mode, bidirectionally link the spec's `State Machine` section to the Stateful PBT file and list it in the plan's `Verification Strategy` table.
 - **Synchronized Updates:** Any edit to L2 state transitions or concurrency rules in code MUST update the linked spec and model (or Stateful PBT state model) and re-run verification before completion.
-- **Unified Verification Gate:** Wire L0 negative type checks, L1 PBT/fuzz targets, and L2 model/CBMC checks into a single project verification target (e.g., `make verify` or CI gate) so routine `make test` runs never silently bypass L1/L2.
+- **Unified Verification Gate:** Wire L0 negative type checks, L1 PBT/fuzz targets, and L2 model/CBMC checks into a single project verification target (e.g., `make verify` or CI gate) so routine `make test` runs never silently bypass L1/L2, and include `everystate conform` trace checks across any language (including C/C++ and Rust) when TLA+ + `everystate` are used.
 
 ## References (Load On Demand)
 

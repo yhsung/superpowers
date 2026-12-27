@@ -47,6 +47,7 @@ When writing generators for Step 3, explicitly cover every category relevant to 
 - **Special characters / delimiters:** quotes, backslashes, newlines (`\n`, `\r\n`), null bytes, YAML/JSON/CSV delimiters (`---`, `:`, `,`, `#`)
 - **Unicode / multi-byte:** non-ASCII scripts, combining marks, surrogate pairs, Emoji, RTL marks
 - **Structural depth & ordering:** deeply nested objects/arrays, duplicate keys (for parsers/codecs, generate **raw serialized duplicate keys** in JSON/YAML/TOML text—not just in-memory objects—because native parsers like `JSON.parse` silently overwrite earlier keys), reversed or shuffled collections, leading/trailing whitespace
+- **Symmetric multi-format corruption:** when a system defines multiple distinct wire/persistence formats (e.g., RPC vs. snapshot, or stacked protocol layers), test single-bit corruption, truncation, and trailing-byte rejection symmetrically on every format.
 
 ## Counterexample Pinning Reminder
 
@@ -56,6 +57,6 @@ Every shrunk counterexample produced by any library above MUST be:
 
 Note: `quint run` performs randomized trace simulation, whereas `quint verify` runs bounded symbolic model checking via Apalache. State which mode you ran when reporting L2 pass evidence.
 
-For TLA+ specs when both `everystate` and `tlc` are installed, prefer **`everystate`** for fast local iteration (Rust native, zero JVM startup overhead, millisecond counterexamples, `-json` structured traces, and `everystate conform -trace <run.jsonl> <Spec>.tla` to check real implementation traces against the spec), and cross-check with `tlc` or `quint verify` in CI or before release.
+For TLA+ specs when both `everystate` and `tlc` are installed, prefer **`everystate`** for fast local iteration (Rust native, zero JVM startup overhead, millisecond counterexamples, `-json` structured traces, and `everystate conform -trace <run.jsonl> <Spec>.tla` to check real implementation traces against the spec—applicable equally to C/C++, Rust, TypeScript, Python, and Go simulators emitting JSONL traces), and cross-check with `tlc` or `quint verify` in CI or before release.
 
 For C / C++ projects where unit tests, negative compile-fail fixtures, `libFuzzer`/`RapidCheck`, and `cbmc` live in separate build targets, expose a single unified verification target (e.g., `make verify` or CTest group) that runs all L0/L1/L2 gates together so CI and local completion checks never silently stop at unit tests alone.
