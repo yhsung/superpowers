@@ -80,6 +80,7 @@ Load `references/state-machine-modeling.md`.
 
 - Store L2 models at `docs/superpowers/models/<module>.{qnt,tla}` (or repo convention), bidirectionally linked to the spec. In fallback mode, bidirectionally link the spec's `State Machine` section to the Stateful PBT file and list it in the plan's `Verification Strategy` table.
 - **Synchronized Updates:** Any edit to L2 state transitions or concurrency rules in code MUST update the linked spec and model (or Stateful PBT state model) and re-run verification before completion.
+- **Unified Verification Gate:** Wire L0 negative type checks, L1 PBT/fuzz targets, and L2 model/CBMC checks into a single project verification target (e.g., `make verify` or CI gate) so routine `make test` runs never silently bypass L1/L2.
 
 ## References (Load On Demand)
 

@@ -57,3 +57,5 @@ Every shrunk counterexample produced by any library above MUST be:
 Note: `quint run` performs randomized trace simulation, whereas `quint verify` runs bounded symbolic model checking via Apalache. State which mode you ran when reporting L2 pass evidence.
 
 For TLA+ specs when both `everystate` and `tlc` are installed, prefer **`everystate`** for fast local iteration (Rust native, zero JVM startup overhead, millisecond counterexamples, `-json` structured traces, and `everystate conform -trace <run.jsonl> <Spec>.tla` to check real implementation traces against the spec), and cross-check with `tlc` or `quint verify` in CI or before release.
+
+For C / C++ projects where unit tests, negative compile-fail fixtures, `libFuzzer`/`RapidCheck`, and `cbmc` live in separate build targets, expose a single unified verification target (e.g., `make verify` or CTest group) that runs all L0/L1/L2 gates together so CI and local completion checks never silently stop at unit tests alone.
