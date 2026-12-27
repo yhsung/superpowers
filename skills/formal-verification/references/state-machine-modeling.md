@@ -318,4 +318,5 @@ Before marking any L2 task or PR complete:
 - [ ] Invariant checker passed a faulty-model / broken-transition sanity check (proved non-vacuous before trusting green runs).
 - [ ] In Stateful PBT fallback mode, command `check()`/preconditions filter out invalid no-ops (not unconditionally returning `true`) so the step budget explores reachable transitions.
 - [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
+- [ ] Optional (recommended when `everystate` is installed): run `everystate -config <Spec>.cfg -deadlock -json <Spec>.tla` for fast local BFS and `everystate conform -config <Spec>.cfg -trace <run.jsonl> -json <Spec>.tla` to verify recorded real-system traces conform to the spec.
 - [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.

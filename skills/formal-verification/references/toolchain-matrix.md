@@ -55,3 +55,5 @@ Every shrunk counterexample produced by any library above MUST be:
 2. Accompanied by keeping the original property test active in the suite so future changes stay under randomized exploration.
 
 Note: `quint run` performs randomized trace simulation, whereas `quint verify` runs bounded symbolic model checking via Apalache. State which mode you ran when reporting L2 pass evidence.
+
+For TLA+ specs when both `everystate` and `tlc` are installed, prefer **`everystate`** for fast local iteration (Rust native, zero JVM startup overhead, millisecond counterexamples, `-json` structured traces, and `everystate conform -trace <run.jsonl> <Spec>.tla` to check real implementation traces against the spec), and cross-check with `tlc` or `quint verify` in CI or before release.
