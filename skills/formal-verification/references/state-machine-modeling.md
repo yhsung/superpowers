@@ -197,7 +197,9 @@ Before accepting a passing model-checker or Stateful PBT run, verify the invaria
 
 ### Precondition Discipline (Avoid No-Op Dilution)
 
-Never make every command's `check(model)` / `@precondition` unconditionally return `true`. If invalid commands run as no-ops (e.g., editing or deleting missing tasks, pushing already-synced records, or resolving nonexistent conflicts), most of a 50-step budget is wasted and long ordered bug chains (such as `remoteRev >= baseRev + 2` before `Pull` or cross-task retry eviction) can stay missed even at 10,000 random runs. Filter commands strictly to legally reachable transitions, and confirm critical actions actually execute during test runs.
+Never make every command's `check(model)` / `@precondition` unconditionally return `true`. If invalid commands run as no-ops (e.g., editing or deleting missing tasks, pushing already-synced records, or resolving nonexistent conflicts), most of a 50-step budget is wasted and long ordered bug chains (such as `remoteRev >= baseRev + 2` before `Pull` or cross-task retry eviction) can stay missed even at 10,000 random runs.
+
+For `fast-check` v3 specifically, omitting `size: "max"` caps `fc.commands(cmds, { maxCommands: 50 })` at the default `"small"` length distribution—and commands rejected by `check()` are discarded without resampling, which can leave `< 1` executed command per run. Always set `size: "max"` and add lightweight **coverage assertions** verifying average executed steps and key deep-state branch counters (`> 0`) actually ran.
 
 ### Spurious Self-Conflict Check (Retry Protocols)
 
@@ -318,5 +320,5 @@ Before marking any L2 task or PR complete:
 - [ ] Invariant checker passed a faulty-model / broken-transition sanity check (proved non-vacuous before trusting green runs).
 - [ ] In Stateful PBT fallback mode, command `check()`/preconditions filter out invalid no-ops (not unconditionally returning `true`) so the step budget explores reachable transitions.
 - [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
-- [ ] Optional (recommended when `everystate` is installed): run `everystate -config <Spec>.cfg -deadlock -json <Spec>.tla` for fast local BFS and `everystate conform -config <Spec>.cfg -trace <run.jsonl> -json <Spec>.tla` to verify recorded real-system traces conform to the spec.
+- [ ] Optional (recommended when `everystate` is installed): run `everystate -config <Spec>.cfg -deadlock -json <Spec>.tla` for fast local BFS and `everystate conform -config <Spec>.cfg -trace <run.jsonl> -json <Spec>.tla` to verify recorded real-system traces conform to the spec. Prefer string-keyed or nested TLA+ records (e.g., `[d \in Devices |-> [t \in Tasks |-> ...]]`) over tuple-keyed functions for zero-translation JSONL trace matching.
 - [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.
