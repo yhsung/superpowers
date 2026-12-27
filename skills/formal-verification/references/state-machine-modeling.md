@@ -195,6 +195,10 @@ Use your language's standard shrinking Stateful PBT library — never a homegrow
 
 Before accepting a passing model-checker or Stateful PBT run, verify the invariant checker is non-vacuous: run one intentionally broken transition (e.g., a `Pull` that unconditionally clears `localDirty`) as a control test and confirm the checker fails with a counterexample trace.
 
+### Precondition Discipline (Avoid No-Op Dilution)
+
+Never make every command's `check(model)` / `@precondition` unconditionally return `true`. If invalid commands run as no-ops (e.g., editing or deleting missing tasks, pushing already-synced records, or resolving nonexistent conflicts), most of a 50-step budget is wasted and long ordered bug chains (such as `remoteRev >= baseRev + 2` before `Pull` or cross-task retry eviction) can stay missed even at 10,000 random runs. Filter commands strictly to legally reachable transitions, and confirm critical actions actually execute during test runs.
+
 ### Spurious Self-Conflict Check (Retry Protocols)
 
 When modeling ACK loss combined with subsequent local edits, check safety (`noSilentOverwrite`) **and** liveness (`noSelfConflictAfterAckLoss`). Overwriting a single mutable `pendingOpId` keeps safety intact (no silent data loss) yet lets a retry collide with the client's own committed revision; freezing an immutable `inFlightOp` (verified via payload fingerprint and `lastOpId` on `Pull`) avoids that spurious self-conflict.
@@ -312,5 +316,6 @@ Before marking any L2 task or PR complete:
 - [ ] Design spec and model file contain bidirectional links to each other.
 - [ ] Any edit to L2 state-transition guards, actions, or concurrency rules updated **both** the spec and the model / Stateful PBT state model.
 - [ ] Invariant checker passed a faulty-model / broken-transition sanity check (proved non-vacuous before trusting green runs).
+- [ ] In Stateful PBT fallback mode, command `check()`/preconditions filter out invalid no-ops (not unconditionally returning `true`) so the step budget explores reachable transitions.
 - [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
 - [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.

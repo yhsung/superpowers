@@ -72,7 +72,7 @@ Load `references/state-machine-modeling.md`.
 - **Sanity-check the invariant checker first (non-vacuous proof):** Whether using a model checker or Stateful PBT fallback, run a temporary broken-transition / faulty-model control case that intentionally violates a core safety invariant and confirm the checker fails before trusting any green verification run.
 - **If absent (Toolchain-Absent Fallback Rule):**
   1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
-  2. Degrade to standard shrinking **Stateful PBT** (`fc.commands`/`fc.modelRun`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, or `RapidCheck` commands) checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning).
+  2. Degrade to standard shrinking **Stateful PBT** (`fc.commands`/`fc.modelRun`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, or `RapidCheck` commands) checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning). Implement meaningful `check(model)` / `@precondition` guards—never return `true` unconditionally across commands, or the step budget is wasted on no-ops creating vacuous coverage.
   3. Emit this **exact verbatim disclosure** in both plan and final verification report (do not paraphrase):
      `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`
 
@@ -111,5 +111,6 @@ Load `references/state-machine-modeling.md`.
 - Paraphrasing the L2 fallback disclosure instead of using the exact verbatim string.
 - Fixing a shrunk counterexample without committing both a static literal unit test and the ongoing property test.
 - Accepting a green L2 model or Stateful PBT run without first proving the invariant checker fails on a broken transition.
+- Writing Stateful PBT commands whose `check()`/preconditions unconditionally return `true` (diluting the step budget with no-ops and creating vacuous coverage).
 - Editing L2 transition logic without updating the bidirectionally linked spec and model (or Stateful PBT state model).
 - Rewriting simple UI/CRUD/config tasks into PBT or Quint/TLA+ (over-verification).
