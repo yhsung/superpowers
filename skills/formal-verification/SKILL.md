@@ -42,7 +42,7 @@ Classify each module using observable structural predicates before designing tes
 
 ### Step 2: L0 Types as Spec (Before Implementation)
 
-Load `references/toolchain-matrix.md` for target-language idioms. Emit strict types (branded types, discriminated unions, newtypes, exhaustive enums, `std::variant`) before L1/L2 tests or behavioral code so illegal states fail compilation/static checking. Run the type-checker cleanly before Step 3; skip redundant unit tests for states types already exclude.
+Load `references/toolchain-matrix.md` for target-language idioms. Emit strict types (branded types, discriminated unions, newtypes, exhaustive enums, `std::variant`) before L1/L2 tests or behavioral code so illegal states fail compilation/static checking. Pair key L0 contracts (branded types, discriminated unions, finite literal sets) with minimal negative static type assertions (e.g., `@ts-expect-error`, `static_assert`, compile-fail tests) so accidental widening fails type-checking. Run the type-checker cleanly before Step 3; skip redundant unit tests for states types already exclude.
 
 ### Step 3: L1 Invariants → Property Tests & Counterexample Pinning (Inside TDD)
 
@@ -105,6 +105,7 @@ Load `references/state-machine-modeling.md`.
 ## Red Flags — STOP
 
 - Starting L1/L2 behavioral code before L0 strict types compile/check cleanly.
+- Defining key L0 type contracts without minimal negative static type assertions (silent type-widening regressions).
 - Stopping at example tests for a parser, codec, rule engine, algorithm, or migration because of a release deadline.
 - Writing a custom random/seeded generator or ad-hoc BFS checker instead of a standard shrinking PBT / Stateful PBT library.
 - Claiming verification CLIs are absent without pasting per-tool `command -v <tool>` probe output for `quint`, `tlc`, and `everystate`.
