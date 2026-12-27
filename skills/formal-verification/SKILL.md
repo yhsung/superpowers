@@ -49,7 +49,7 @@ Load `references/toolchain-matrix.md` for target-language idioms. Emit strict ty
 Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and run commands.
 
 - Use the language's standard shrinking PBT library (`fast-check`, `Hypothesis`, `proptest`, `rapid`, `RapidCheck`), **never** a homegrown random/seeded generator.
-- Cover adversarial generators: empty inputs, min/max boundaries, special chars/delimiters, Unicode/Emoji, and deep nesting.
+- Cover adversarial generators: empty inputs, min/max boundaries, special chars/delimiters, Unicode/Emoji, deep nesting, and **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML strings with repeated keys, since parsers like `JSON.parse` silently keep only the last value instead of returning `DUPLICATE_KEY`).
 - Default local run budget: **1,000–5,000 iterations** per property (explicitly configured; report actual run count; adjustable in CI).
 - Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
 
@@ -69,6 +69,7 @@ Load `references/state-machine-modeling.md`.
   ```
   (C/C++: also probe `command -v cbmc`.) Record exact output, even if empty.
 - **If present:** Translate `State Machine` into a Quint, TLA+, or `everystate` model and check reachable states **before** product code. On any **Counterexample Trace**, fix the **Spec and model first**, re-run until clean, then implement.
+- **Sanity-check the invariant checker first (non-vacuous proof):** Whether using a model checker or Stateful PBT fallback, run a temporary broken-transition / faulty-model control case that intentionally violates a core safety invariant and confirm the checker fails before trusting any green verification run.
 - **If absent (Toolchain-Absent Fallback Rule):**
   1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
   2. Degrade to standard shrinking **Stateful PBT** (`fc.commands`/`fc.modelRun`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, or `RapidCheck` commands) checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning).
@@ -109,5 +110,6 @@ Load `references/state-machine-modeling.md`.
 - Claiming verification CLIs are absent without pasting per-tool `command -v <tool>` probe output for `quint`, `tlc`, and `everystate`.
 - Paraphrasing the L2 fallback disclosure instead of using the exact verbatim string.
 - Fixing a shrunk counterexample without committing both a static literal unit test and the ongoing property test.
+- Accepting a green L2 model or Stateful PBT run without first proving the invariant checker fails on a broken transition.
 - Editing L2 transition logic without updating the bidirectionally linked spec and model (or Stateful PBT state model).
 - Rewriting simple UI/CRUD/config tasks into PBT or Quint/TLA+ (over-verification).

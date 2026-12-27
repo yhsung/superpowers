@@ -46,7 +46,7 @@ When writing generators for Step 3, explicitly cover every category relevant to 
 - **Boundary values:** integer min/max, `0`/`-0`, `NaN`/`Infinity` (where floats allowed), max length / max + 1
 - **Special characters / delimiters:** quotes, backslashes, newlines (`\n`, `\r\n`), null bytes, YAML/JSON/CSV delimiters (`---`, `:`, `,`, `#`)
 - **Unicode / multi-byte:** non-ASCII scripts, combining marks, surrogate pairs, Emoji, RTL marks
-- **Structural depth & ordering:** deeply nested objects/arrays, duplicate keys, reversed or shuffled collections, leading/trailing whitespace
+- **Structural depth & ordering:** deeply nested objects/arrays, duplicate keys (for parsers/codecs, generate **raw serialized duplicate keys** in JSON/YAML/TOML text—not just in-memory objects—because native parsers like `JSON.parse` silently overwrite earlier keys), reversed or shuffled collections, leading/trailing whitespace
 
 ## Counterexample Pinning Reminder
 

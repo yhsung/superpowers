@@ -30,6 +30,9 @@ Add this block to the design specification before modeling or coding:
 
 ### Forbidden States (Safety Invariants)
 - **F1 (`noSilentOverwrite`):** Neither `Push` nor `Pull` may silently discard unsynced local edits (`not(lostLocalEdit)`).
+
+### Optional Liveness / UX Invariant (Recommended for Retry Protocols)
+- **L1 (`noSelfConflictAfterAckLoss`):** If `Push(op1)` commits on the server but its ACK is lost and the client performs `LocalEdit(v2)` before retrying, retrying must not trigger a spurious self-conflict against the client's own committed revision. Prefer freezing an immutable `inFlightOp` (with payload fingerprint / `lastOpId` recognition on `Pull`) over overwriting a single mutable `pendingOpId` field.
 ```
 
 ---
@@ -188,6 +191,14 @@ L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)
 
 Use your language's standard shrinking Stateful PBT library — never a homegrown trace fuzzer or ad-hoc BFS script.
 
+### Faulty-Model Sanity Check (Required Before Trusting Green Runs)
+
+Before accepting a passing model-checker or Stateful PBT run, verify the invariant checker is non-vacuous: run one intentionally broken transition (e.g., a `Pull` that unconditionally clears `localDirty`) as a control test and confirm the checker fails with a counterexample trace.
+
+### Spurious Self-Conflict Check (Retry Protocols)
+
+When modeling ACK loss combined with subsequent local edits, check safety (`noSilentOverwrite`) **and** liveness (`noSelfConflictAfterAckLoss`). Overwriting a single mutable `pendingOpId` keeps safety intact (no silent data loss) yet lets a retry collide with the client's own committed revision; freezing an immutable `inFlightOp` (verified via payload fingerprint and `lastOpId` on `Pull`) avoids that spurious self-conflict.
+
 ### TypeScript / JS (`fast-check`: `fc.commands` + `fc.modelRun`)
 
 ```ts
@@ -300,5 +311,6 @@ Before marking any L2 task or PR complete:
 - [ ] Model file (or Stateful PBT file in fallback mode) lives in version control (default: `docs/superpowers/models/<module>.{qnt,tla}`).
 - [ ] Design spec and model file contain bidirectional links to each other.
 - [ ] Any edit to L2 state-transition guards, actions, or concurrency rules updated **both** the spec and the model / Stateful PBT state model.
+- [ ] Invariant checker passed a faulty-model / broken-transition sanity check (proved non-vacuous before trusting green runs).
 - [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
 - [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.
