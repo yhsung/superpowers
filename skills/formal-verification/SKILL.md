@@ -42,14 +42,14 @@ Classify each module using observable structural predicates before designing tes
 
 ### Step 2: L0 Types as Spec (Before Implementation)
 
-Load `references/toolchain-matrix.md` for target-language idioms. Emit strict types (branded types, discriminated unions, newtypes, exhaustive enums, `std::variant`) before L1/L2 tests or behavioral code so illegal states fail compilation/static checking. Pair key L0 contracts (branded types, discriminated unions, finite literal sets) with minimal negative static type assertions (e.g., `@ts-expect-error`, `static_assert`, compile-fail tests) so accidental widening fails type-checking. Run the type-checker cleanly before Step 3; skip redundant unit tests for states types already exclude.
+Load `references/toolchain-matrix.md` for target-language L0 idioms and negative assertion patterns. Emit strict domain types before L1/L2 tests or behavioral code so illegal states fail static checking, and pair key contracts (brands, discriminated unions, finite literal sets) with minimal negative static type assertions (e.g., `@ts-expect-error`, `static_assert`, compile-fail tests) to block silent widening. Run the type-checker cleanly before Step 3; skip redundant unit tests for states types already exclude.
 
 ### Step 3: L1 Invariants → Property Tests & Counterexample Pinning (Inside TDD)
 
 Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and run commands.
 
-- Use the language's standard shrinking PBT library (`fast-check`, `Hypothesis`, `proptest`, `rapid`, `RapidCheck`), **never** a homegrown random/seeded generator.
-- Cover adversarial generators: empty inputs, min/max boundaries, special chars/delimiters, Unicode/Emoji, deep nesting, and **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML strings with repeated keys, since parsers like `JSON.parse` silently keep only the last value instead of returning `DUPLICATE_KEY`).
+- Use the language's standard shrinking PBT library from `references/toolchain-matrix.md`, **never** a homegrown random/seeded generator.
+- Cover every relevant category in the `L1 Adversarial Generator Checklist` in `references/toolchain-matrix.md`, including **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML text, since native parsers silently keep only the last value).
 - Default local run budget: **1,000–5,000 iterations** per property (explicitly configured; report actual run count; adjustable in CI).
 - Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
 
@@ -72,7 +72,7 @@ Load `references/state-machine-modeling.md`.
 - **Sanity-check the invariant checker first (non-vacuous proof):** Whether using a model checker or Stateful PBT fallback, run a temporary broken-transition / faulty-model control case that intentionally violates a core safety invariant and confirm the checker fails before trusting any green verification run.
 - **If absent (Toolchain-Absent Fallback Rule):**
   1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
-  2. Degrade to standard shrinking **Stateful PBT** (`fc.commands`/`fc.modelRun`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, or `RapidCheck` commands) checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning). Implement meaningful `check(model)` / `@precondition` guards—never return `true` unconditionally—configure non-truncated sequence length (e.g., `size: "max"` in `fast-check`), and assert deep-state coverage counters (`> 0`) so the step budget actually hits target transitions.
+  2. Degrade to the language's standard shrinking **Stateful PBT** library in `references/toolchain-matrix.md` checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning). Implement meaningful `check(model)` / `@precondition` guards—never return `true` unconditionally—configure non-truncated sequence length (e.g., `size: "max"` in `fast-check`), and assert deep-state coverage counters (`> 0`) so the step budget hits target transitions.
   3. Emit this **exact verbatim disclosure** in both plan and final verification report (do not paraphrase):
      `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`
 
@@ -85,22 +85,18 @@ Load `references/state-machine-modeling.md`.
 
 - [references/toolchain-matrix.md](references/toolchain-matrix.md) — Steps 2, 3, and 4 (fallback): 5-language L0/L1/L2 matrix, sample-count config, run commands, CLI probes.
 - [references/state-machine-modeling.md](references/state-machine-modeling.md) — Step 4: `State Machine` template, Quint sync model + trace-to-spec loop, Stateful PBT fallback examples, anti-drift checklist.
+- [references/rationalization-catalog.md](references/rationalization-catalog.md) — Full 12-row catalog of verbatim RED rationalizations and rebuttals.
 
 ## Rationalization & Red Flags
 
 | Excuse (Including Verbatim RED Failures) | Reality |
 | --- | --- |
-| *"I wrote plenty of unit tests, so PBT isn't needed"* | Example tests verify remembered paths; L1 is a Spec-Driven Development gate targeting combinatorial boundaries humans miss under deadline pressure. |
-| *"Existing types are fine; I'll jump straight to behavioral/property tests"* | Skipping L0 misses illegal-state elimination at compile time. Emit and check strict types before L1/L2 tests or logic. |
-| *"I'll run 'hundreds/thousands' of samples"* | Vague budgets drift downward. Configure an explicit **1,000–5,000** iteration count and report the exact run output. |
-| *"I'll write a quick seeded deterministic structural generator instead of a PBT library"* | Hand-rolled generators lack automatic shrinking and bias toward happy paths. Use the standard PBT library in `references/toolchain-matrix.md`. |
-| *"PBT found the bug and I fixed it, so no static unit test is needed"* | Random seeds skip edge cases later. Pin every shrunk counterexample as a permanent literal unit test AND keep the PBT. |
+| *"I wrote plenty of unit tests, so PBT isn't needed"* | Example tests verify remembered paths; L1 targets combinatorial boundaries humans miss under deadline pressure. |
 | *"No external verification CLIs installed"* / *"none pre-installed; 45-60 min setup eats into an afternoon deadline"* | Never assume tools are missing. Run `for tool in quint tlc everystate; do command -v "$tool" || true; done` and show its output before invoking fallback. |
-| *"driving production code directly (no separate toy model that drifts from code)"* / custom ~80–120 line BFS script | An SSOT model checked pre-coding catches spec flaws before implementation exists; custom BFS scripts hide checker bugs. Link spec ↔ model to prevent drift. |
-| Custom *"seeded randomized stateful trace fuzzer"* | Use standard shrinking Stateful PBT (`fc.commands`, Hypothesis `RuleBasedStateMachine`, `proptest-state-machine`, `rapid.StateMachine`, `RapidCheck`). |
+| *"driving production code directly"* / custom BFS script or seeded fuzzer | An SSOT model checked pre-coding catches spec flaws early; custom BFS/fuzzers hide checker bugs. Use standard shrinking PBT/Stateful PBT linked to the spec. |
 | *"IMPLEMENTED & TESTED WITH BOUNDED INTERLEAVING CHECKS — NOT FORMALLY PROVEN"* | Custom prose hides the gap. Emit verbatim: `L2 degraded to Stateful PBT (random command exploration; exhaustive BFS not run)`. |
-| *"It's a small transition tweak, no need to touch the model"* | Unsynced models silently rot (drift). Every transition edit requires spec + model update and fresh verification. |
-| *"I'll add strict types and properties after the implementation works"* | Post-hoc types and properties miss design flaws and violate L0 types-first and TDD RED-GREEN. |
+
+Full 12-row catalog (budgets, pinning, L0, drift): [references/rationalization-catalog.md](references/rationalization-catalog.md).
 
 ## Red Flags — STOP
 

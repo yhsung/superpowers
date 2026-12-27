@@ -233,7 +233,7 @@ class PullCmd implements fc.Command<SyncModel, SyncClient> {
 
 // Execute inside the test runner with an explicit run budget
 fc.assert(
-  fc.property(fc.commands(allSyncCommands, { maxCommands: 50 }), (cmds) => {
+  fc.property(fc.commands(allSyncCommands, { maxCommands: 50, size: "max" }), (cmds) => {
     const setup = () => ({ model: initialSyncModel(), real: createSyncClient() });
     fc.modelRun(setup, cmds);
   }),
