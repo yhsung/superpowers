@@ -69,7 +69,11 @@ Load `references/state-machine-modeling.md`.
   ```
   (C/C++: also probe `command -v cbmc`.) Record exact output, even if empty.
 - **If present:** Translate `State Machine` into a Quint, TLA+, or `everystate` model and check reachable states **before** product code. On any **Counterexample Trace**, fix the **Spec and model first**, re-run until clean, then implement.
-- **Sanity-check the invariant checker first (non-vacuous proof):** Whether using a model checker or Stateful PBT fallback, run a temporary broken-transition / faulty-model control case that intentionally violates a core safety invariant and confirm the checker fails before trusting any green verification run.
+- **Sanity-check the invariant checker first (non-vacuous proof):** Whether using a model checker or Stateful PBT fallback, run a temporary broken-transition / faulty-model control case that intentionally violates a core safety invariant—**and** when selection/ordering rules exist (e.g., priority/FIFO winner choice), include a **wrong-selection / transition-postcondition fault** control, not only dropping a state-invariant update—and confirm the checker fails before trusting any green verification run.
+- **Anti-tautology & nondeterminism (Anti-Verification-Theater):**
+  - Never define a safety invariant by calling the same helper that computes the transition update (state invariants must express independent declarative properties, e.g., `eff[t] >= base[t]` and `forall w waiting on t: eff[t] >= eff[w]`, not `eff = ComputeEff(...)`).
+  - C/C++ CBMC harnesses for state machines MUST use a **bounded nondeterministic operation loop** (symbolic op + symbolic args), never a hardcoded single-scenario script with only symbolic data.
+  - Fuzzing / PBT harnesses MUST verify **action-level transition postconditions** (or compare against an independent reference oracle), never state invariants alone (which miss wrong-selection bugs when secondary mechanisms restore invariants).
 - **If absent (Toolchain-Absent Fallback Rule):**
   1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
   2. Degrade to the language's standard shrinking **Stateful PBT** library in `references/toolchain-matrix.md` checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning). Implement meaningful `check(model)` / `@precondition` guards—never return `true` unconditionally—configure non-truncated sequence length (e.g., `size: "max"` in `fast-check`), and assert deep-state coverage counters (`> 0`) so the step budget hits target transitions.
@@ -80,7 +84,7 @@ Load `references/state-machine-modeling.md`.
 
 - Store L2 models at `docs/superpowers/models/<module>.{qnt,tla}` (or repo convention), bidirectionally linked to the spec. In fallback mode, bidirectionally link the spec's `State Machine` section to the Stateful PBT file and list it in the plan's `Verification Strategy` table.
 - **Synchronized Updates:** Any edit to L2 state transitions or concurrency rules in code MUST update the linked spec and model (or Stateful PBT state model) and re-run verification before completion.
-- **Unified Verification Gate:** Wire L0 negative type checks, L1 PBT/fuzz targets, and L2 model/CBMC checks into a single project verification target (e.g., `make verify` or CI gate) so routine `make test` runs never silently bypass L1/L2, and include `everystate conform` trace checks across any language (including C/C++ and Rust) when TLA+ + `everystate` are used.
+- **Unified Verification Gate:** Wire L0 negative type checks, L1 PBT/fuzz targets, and L2 model/CBMC checks into a single project verification target (e.g., `make verify` or CI gate) so routine `make test` runs never silently bypass L1/L2. When TLA+ + `everystate` are used (in any language, including C/C++ and Rust), drive `everystate conform` from **randomized/stateful long traces with explicit contested-transition coverage gates** (e.g., multi-waiter contention, reverse-priority blocking, concurrent timeout/cancel `> 0`)—never a single hardcoded happy-path trace.
 
 ## References (Load On Demand)
 
@@ -111,4 +115,7 @@ Full 12-row catalog (budgets, pinning, L0, drift): [references/rationalization-c
 - Accepting a green L2 model or Stateful PBT run without first proving the invariant checker fails on a broken transition.
 - Writing Stateful PBT commands whose `check()`/preconditions unconditionally return `true` (diluting the step budget with no-ops and creating vacuous coverage).
 - Editing L2 transition logic without updating the bidirectionally linked spec and model (or Stateful PBT state model).
+- Satisfying `everystate conform` with a hardcoded happy-path trace instead of randomized traces with contested-branch coverage gates.
+- Writing a CBMC state-machine harness with a fixed action sequence (only symbolic data values) instead of a nondeterministic command loop.
+- Fuzzing/PBT loops or TLA+ invariants that check only self-consistent state invariants (calling the transition helper itself) with no action-level postcondition or independent oracle.
 - Rewriting simple UI/CRUD/config tasks into PBT or Quint/TLA+ (over-verification).

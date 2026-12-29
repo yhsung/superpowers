@@ -322,3 +322,56 @@ Before marking any L2 task or PR complete:
 - [ ] Fresh verification output ran after the final edit (with mode stated: `quint verify`, `quint run`, `tlc`, `everystate`, or the verbatim Stateful PBT fallback disclosure).
 - [ ] Optional (recommended when `everystate` is installed): run `everystate -config <Spec>.cfg -deadlock -json <Spec>.tla` for fast local BFS and `everystate conform -config <Spec>.cfg -trace <run.jsonl> -json <Spec>.tla` to verify recorded real-system traces conform to the spec. Prefer string-keyed or nested TLA+ records (e.g., `[d \in Devices |-> [t \in Tasks |-> ...]]`) over tuple-keyed functions for zero-translation JSONL trace matching.
 - [ ] Every counterexample trace or shrunk command sequence that uncovered a bug is pinned as a permanent static literal unit test alongside the model / Stateful PBT suite.
+
+---
+
+## 5. Anti-Verification-Theater Patterns
+
+Real-world audits show that full multi-layer suites can stay 100% green while hiding wrong-selection bugs (e.g., waking the lowest-priority waiter instead of the highest) or tautological spec bugs (e.g., a model function dropping `BasePrio(t)` when waiters are non-empty while the invariant calls the same function). Guard against these four failure modes:
+
+### A. Randomized `everystate conform` with Coverage Gates (No Hardcoded Happy Path)
+Never feed a single scripted happy-path scenario to `everystate conform`. Drive trace export with a randomized command loop over reachable states and fail the export if contested transitions never fired:
+
+```c
+/* Export randomized 100+ step trace matching TLA+ JSONL schema */
+assert(multi_waiter_unlocks >= 5);
+assert(timeout_wakes >= 2);
+assert(reverse_prio_blocks >= 2); /* e.g., low-prio task blocking on high-prio owner */
+```
+
+### B. Independent (Non-Tautological) Invariants
+Never write `Inv == stateVar = HelperFn(otherVars)` where `Next` updates `stateVar' = HelperFn(otherVars')`. That only checks consistency with `HelperFn`, hiding bugs inside `HelperFn`. Instead state the declarative requirement directly:
+
+```tla
+\* BAD (tautological): passes even if PiStep drops BasePrio(t) when waiters /= {}
+TransitivePiExact == taskEffPrio = ComputeEffPrio(taskBlockedOn, mutexOwner)
+
+\* GOOD (independent declarative bounds + exactness):
+TransitivePiLowerBound ==
+    \A t \in Tasks :
+        /\ taskEffPrio[t] >= BasePrio(t)
+        /\ \A w \in Tasks :
+            (taskBlockedOn[w] # 0 /\ mutexOwner[taskBlockedOn[w]] = t)
+                => taskEffPrio[t] >= taskEffPrio[w]
+```
+
+### C. Action-Postcondition / Differential Oracle Inside Fuzz Loops
+State invariants alone miss wrong-selection bugs whenever secondary mechanisms restore the state invariant after the bad step (e.g., PI re-boosting the wrong woken owner). Inside fuzz/PBT loops, assert **per-action postconditions** on the transition itself (e.g., `assert(new_owner == argmax_waiter_by_eff_prio_then_fifo)` on `Unlock`), or compare against a minimal independent reference model.
+
+### D. Nondeterministic CBMC Command Loops
+For C/C++ state-machine harnesses, do not hardcode one scenario with symbolic data values. Loop over symbolic operations and arguments:
+
+```c
+for (int step = 0; step < MAX_STEPS; step++) {
+    uint8_t op = nondet_u8();
+    uint16_t tid = nondet_u16();
+    uint16_t mid = nondet_u16();
+    __CPROVER_assume(tid >= 1u && tid <= MAX_T && mid >= 1u && mid <= MAX_M);
+    switch (op % 4u) {
+        case 0u: (void)mutex_lock(&k, tid, mid, nondet_u32()); break;
+        case 1u: (void)mutex_unlock(&k, tid, mid); /* assert owner == expected best waiter */ break;
+        case 2u: (void)advance_tick(&k, nondet_u32()); break;
+        case 3u: (void)check_invariants(&k); break;
+    }
+}
+```
