@@ -50,6 +50,7 @@ Load `references/toolchain-matrix.md` for standard shrinking PBT libraries and r
 
 - Use the language's standard shrinking PBT library from `references/toolchain-matrix.md`, **never** a homegrown random/seeded generator.
 - Cover every relevant category in the `L1 Adversarial Generator Checklist` in `references/toolchain-matrix.md`, including **raw serialized duplicate keys** (e.g., raw JSON/YAML/TOML text, since native parsers silently keep only the last value) and symmetric corruption/checksum checks across every distinct wire/persistence format.
+- **Decoder-side valid-checksum negative vectors:** Never validate codec/wire semantic constraints (range bounds, cross-field ordering such as `active_seg < min_seg`, op-dependent length rules such as `DEL` carrying non-zero value, or reserved bits) only via `encode(&bad)` or valid-only round-trip generators. Bypass `encode()` to construct raw bytes with **valid magic, version, and recomputed CRC/checksum** violating each decode constraint, and assert `decode()` rejects them.
 - Default local run budget: **1,000–5,000 iterations** per property (explicitly configured; report actual run count; adjustable in CI).
 - Run inside **REQUIRED SUB-SKILL:** `superpowers:test-driven-development` RED → GREEN: watch the property fail first, then write minimal code.
 
@@ -74,6 +75,8 @@ Load `references/state-machine-modeling.md`.
   - Never define a safety invariant by calling the same helper that computes the transition update (state invariants must express independent declarative properties, e.g., `eff[t] >= base[t]` and `forall w waiting on t: eff[t] >= eff[w]`, not `eff = ComputeEff(...)`).
   - C/C++ CBMC harnesses for state machines MUST use a **bounded nondeterministic operation loop** (symbolic op + symbolic args), never a hardcoded single-scenario script with only symbolic data.
   - Fuzzing / PBT harnesses MUST verify **action-level transition postconditions** (or compare against an independent reference oracle), never state invariants alone (which miss wrong-selection bugs when secondary mechanisms restore invariants).
+  - **Post-reuse handle ABA checks:** When handles, tokens, or slots use generations, epochs, or recycled slots, assert stale-handle rejection **after** closing a handle and reallocating the same slot to a new holder (`acquire(h1) -> release(h1) -> mutate -> acquire(h2) -> use(h1)` must fail), never only while the slot is idle.
+  - **Cross-file metadata divergence recovery tests:** When crash recovery enforces invariants spanning multiple persisted files (e.g., `MANIFEST.last_durable_lsn` vs. surviving WAL tail, or index vs. data segment), include at least one negative recovery test where **every individual file has valid magic and CRC** yet the cross-file invariant is violated, and assert recovery fails instead of silently truncating or losing durability.
 - **If absent (Toolchain-Absent Fallback Rule):**
   1. Keep the canonical SSOT `State Machine` + `Forbidden States` spec section linked to the Stateful PBT model — never substitute an ad-hoc BFS script or custom trace fuzzer.
   2. Degrade to the language's standard shrinking **Stateful PBT** library in `references/toolchain-matrix.md` checking action sequences and forbidden states (1,000–5,000 sequences where practical, plus Counterexample Pinning). Implement meaningful `check(model)` / `@precondition` guards—never return `true` unconditionally—configure non-truncated sequence length (e.g., `size: "max"` in `fast-check`), and assert deep-state coverage counters (`> 0`) so the step budget hits target transitions.
@@ -118,4 +121,7 @@ Full 12-row catalog (budgets, pinning, L0, drift): [references/rationalization-c
 - Satisfying `everystate conform` with a hardcoded happy-path trace instead of randomized traces with contested-branch coverage gates.
 - Writing a CBMC state-machine harness with a fixed action sequence (only symbolic data values) instead of a nondeterministic command loop.
 - Fuzzing/PBT loops or TLA+ invariants that check only self-consistent state invariants (calling the transition helper itself) with no action-level postcondition or independent oracle.
+- Testing semantic codec/wire constraints only through `encode(&bad)` or valid-only round-trip generators without raw valid-checksum negative `decode()` vectors.
+- Checking stale handle/slot rejection only before slot reuse (misses ABA bugs where a closed handle silently aliases a newly allocated holder).
+- Testing crash recovery only with single-file corruption or happy-path replays, omitting valid-CRC cross-file metadata divergence cases (e.g., manifest claiming a higher durable LSN than the surviving log tail).
 - Rewriting simple UI/CRUD/config tasks into PBT or Quint/TLA+ (over-verification).

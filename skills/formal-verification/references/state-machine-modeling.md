@@ -375,3 +375,24 @@ for (int step = 0; step < MAX_STEPS; step++) {
     }
 }
 ```
+
+### E. Post-Reuse Handle ABA Assertions
+Checking a closed handle immediately after `release(h1)` only tests the *idle slot* branch. Always also test stale handles **after slot reallocation**:
+
+```text
+h1 = acquire()       // occupies slot 0 (gen 1), pins old state
+release(h1)          // frees slot 0
+mutate_state()       // advance state so new holder sees different data
+h2 = acquire()       // reuses slot 0 (gen 2)
+assert(use(h1) == ERR_INVALID_HANDLE)  // must NOT silently alias h2
+assert(release(h1) == ERR_INVALID_HANDLE)
+```
+
+### F. Cross-File Metadata Divergence Recovery Tests
+Single-file bit-flip tests do not cover invariants spanning multiple durable files (e.g., `MANIFEST` vs. WAL segments, or index vs. data files). Add at least one negative recovery fixture where **every file independently passes magic, version, and CRC checks**, yet cross-file state contradicts:
+
+```text
+// Example: valid-CRC MANIFEST claims last_durable_lsn = 10,
+// while valid-CRC WAL segment ends cleanly at lsn = 8.
+assert(open_or_recover(&vfs) == ERR_CORRUPT_WAL);
+```

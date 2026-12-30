@@ -48,6 +48,7 @@ When writing generators for Step 3, explicitly cover every category relevant to 
 - **Unicode / multi-byte:** non-ASCII scripts, combining marks, surrogate pairs, Emoji, RTL marks
 - **Structural depth & ordering:** deeply nested objects/arrays, duplicate keys (for parsers/codecs, generate **raw serialized duplicate keys** in JSON/YAML/TOML text—not just in-memory objects—because native parsers like `JSON.parse` silently overwrite earlier keys), reversed or shuffled collections, leading/trailing whitespace
 - **Symmetric multi-format corruption:** when a system defines multiple distinct wire/persistence formats (e.g., RPC vs. snapshot, or stacked protocol layers), test single-bit corruption, truncation, and trailing-byte rejection symmetrically on every format.
+- **Decoder-side valid-checksum negative vectors:** for every semantic field invariant checked by `decode()` (range bounds, cross-field ordering like `active_seg_id < min_seg_id`, op-dependent length rules like `DEL` with non-zero payload, reserved bits), craft raw bytes bypassing `encode()` with a **recomputed valid CRC/checksum** and assert `decode()` rejects them—round-trip generators and `encode(&bad)` tests alone leave decode-side checks untested.
 
 ## Counterexample Pinning Reminder
 
